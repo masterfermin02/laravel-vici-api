@@ -14,7 +14,7 @@
         "illuminate/console": "^11.0|^12.0|^13.0",
         "illuminate/contracts": "^11.0|^12.0|^13.0",
         "illuminate/support": "^11.0|^12.0|^13.0",
-        "masterfermin02/vicidial-api-wrapper": "^4.3",
+        "masterfermin02/vicidial-api-wrapper": "^4.4",
         "psr/http-client": "^1.0"
     },
     "require-dev": {

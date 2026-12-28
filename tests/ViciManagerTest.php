@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Masterfermin02\LaravelViciApi\Tests;
 
+use GuzzleHttp\Exception\BadResponseException;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Event;
@@ -150,6 +152,24 @@ final class ViciManagerTest extends TestCase
 
         $this->assertTrue($response->ok());
         $this->assertSame('8.2.0', $response->get('php version'));
+    }
+
+    public function test_other_guzzle_errors_never_show_passwords(): void
+    {
+        $url = 'https://one.test/agc/api.php?user=api&pass=s3cret&function=version';
+        $this->mockHttp(
+            new RequestException("cURL error 56 for {$url}", new Request('GET', $url)),
+            new BadResponseException("500 for {$url}", new Request('GET', $url), new Response(500)),
+        );
+
+        foreach ([1, 2] as $attempt) {
+            try {
+                Vici::agent()->versionResponse();
+                $this->fail('No exception thrown');
+            } catch (TransportException $exception) {
+                $this->assertStringContainsString('pass=********', $exception->getMessage());
+            }
+        }
     }
 
     public function test_events_can_be_disabled(): void
