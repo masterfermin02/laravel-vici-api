@@ -1,0 +1,48 @@
+{
+    "name": "masterfermin02/laravel-vici-api",
+    "description": "Laravel package for the VICIdial Agent API and Non-Agent (admin) API: multiple servers, facade, events and test fakes",
+    "keywords": ["laravel", "vicidial", "call-center", "agent-api", "non-agent-api"],
+    "homepage": "https://github.com/masterfermin02/laravel-vici-api",
+    "license": "BSD-3-Clause",
+    "authors": [
+        { "name": "Fermin Perdomo", "homepage": "https://github.com/masterfermin02" }
+    ],
+    "require": {
+        "php": "^8.2",
+        "guzzlehttp/guzzle": "^7.8",
+        "guzzlehttp/psr7": "^2.6",
+        "illuminate/console": "^11.0|^12.0|^13.0",
+        "illuminate/contracts": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "masterfermin02/vicidial-api-wrapper": "^4.3",
+        "psr/http-client": "^1.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.13",
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^10.5|^11.0|^12.0|^13.0"
+    },
+    "autoload": {
+        "psr-4": { "Masterfermin02\\LaravelViciApi\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Masterfermin02\\LaravelViciApi\\Tests\\": "tests/" }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Masterfermin02\\LaravelViciApi\\ViciServiceProvider"],
+            "aliases": { "Vici": "Masterfermin02\\LaravelViciApi\\Facades\\Vici" }
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "pint",
+        "analyse": "phpstan analyse --memory-limit=1G"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": { "php-http/discovery": true }
+    },
+    "minimum-stability": "stable"
+}
