@@ -14,9 +14,11 @@ VICIdial is a registered trademark of the Vicidial Group, which is not related t
 Requires PHP 8.2+ and Laravel 11, 12 or 13.
 
 ```sh
-composer require masterfermin02/laravel-vici-api
+composer require masterfermin02/laravel-vici-api -W
 php artisan vendor:publish --tag=vici-config
 ```
+
+`-W` lets Composer move Guzzle 8, which new Laravel 13 applications install, to Guzzle 7: the wrapper does not support Guzzle 8 yet.
 
 ```dotenv
 VICIDIAL_HOST=vicidial.example.com
