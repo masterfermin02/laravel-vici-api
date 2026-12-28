@@ -11,7 +11,7 @@ VICIdial is a registered trademark of the Vicidial Group, which is not related t
 
 ## Install
 
-Requires PHP 8.2+ and Laravel 11, 12 or 13.
+Requires PHP 8.2+ and Laravel 11, 12 or 13. Laravel 11 has open security advisories, so recent Composer versions refuse to install it by default: prefer 12 or 13.
 
 ```sh
 composer require masterfermin02/laravel-vici-api -W

@@ -20,11 +20,14 @@ jobs:
           - { php: '8.3', laravel: '13.*', testbench: '11.*' }
     name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      # Laravel 11 has open security advisories and Composer refuses to install it. This only affects this job.
+      - run: composer config --json policy.advisories.ignore '["laravel/framework"]'
+        if: matrix.laravel == '11.*'
       - run: composer update --no-interaction --prefer-dist --with="laravel/framework:${{ matrix.laravel }}" --with="orchestra/testbench:${{ matrix.testbench }}"
       - run: vendor/bin/phpunit
       - run: vendor/bin/pint --test
