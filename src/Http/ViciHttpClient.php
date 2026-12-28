@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masterfermin02\LaravelViciApi\Http;
 
+use GuzzleHttp\Exception\BadResponseException;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Utils;
@@ -18,8 +19,8 @@ use Psr\Http\Message\ResponseInterface;
 
 /**
  * Sits between the wrapper and the real HTTP client. It dispatches events (one per attempt,
- * so a retried call produces several), keeps passwords out of exception messages and of the
- * bodies VICIdial echoes them in, and removes the HTML around `webserver` answers.
+ * so a retried call produces several) and keeps passwords out of exception
+ * messages and of the bodies VICIdial echoes them in.
  *
  * @internal
  */
@@ -47,7 +48,7 @@ final class ViciHttpClient implements ClientInterface
         }
 
         $duration = $this->elapsed($start);
-        $body = $this->cleanBody($apiRequest, (string) $response->getBody());
+        $body = $this->withoutEchoedLogin((string) $response->getBody());
 
         $this->events?->dispatch(new RequestSent($apiRequest, $response->getStatusCode(), $this->withoutSentPasswords($request, $body), $duration));
 
@@ -69,13 +70,8 @@ final class ViciHttpClient implements ClientInterface
         return $body;
     }
 
-    private function cleanBody(ApiRequest $request, string $body): string
+    private function withoutEchoedLogin(string $body): string
     {
-        // VICIdial answers "<PRE>Webserver Data: ...</PRE>", which the wrapper rejects as an HTML page
-        if ($request->function === 'webserver' && preg_match('/^\s*<pre>(.*)<\/pre>\s*$/is', $body, $matches) === 1) {
-            return $matches[1];
-        }
-
         // A rejected login is answered with "ERROR: ...: |user|password|..." and, in the Agent API,
         // with the SQL that looked the user up
         $masked = (string) preg_replace('/^([^|\n]*: \|[^|\n]*\|)[^|\n]*/', '$1********', $body, 1, $count);
@@ -93,7 +89,8 @@ final class ViciHttpClient implements ClientInterface
 
         return match (true) {
             $exception instanceof ConnectException => new ConnectException($message, $exception->getRequest()),
-            $exception instanceof RequestException => new RequestException($message, $exception->getRequest(), $exception->getResponse()),
+            $exception instanceof BadResponseException => new BadResponseException($message, $exception->getRequest(), $exception->getResponse()),
+            $exception instanceof RequestException => new RequestException($message, $exception->getRequest()),
             default => $exception,
         };
     }
