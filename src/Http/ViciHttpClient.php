@@ -17,8 +17,9 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * Adds two things to the real HTTP client: events (one per attempt, so a retried call
- * produces several) and exception messages without passwords.
+ * Sits between the wrapper and the real HTTP client. It dispatches events (one per attempt,
+ * so a retried call produces several), keeps passwords out of exception messages and of the
+ * bodies VICIdial echoes them in, and removes the HTML around `webserver` answers.
  *
  * @internal
  */
@@ -32,6 +33,7 @@ final class ViciHttpClient implements ClientInterface
 
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
+        $apiRequest = ApiRequest::fromPsr($this->connection, $request)->redacted();
         $start = hrtime(true);
 
         try {
@@ -39,22 +41,46 @@ final class ViciHttpClient implements ClientInterface
         } catch (ClientExceptionInterface $exception) {
             $exception = $this->withoutPasswords($exception);
 
-            $this->events?->dispatch(new RequestFailed($this->describe($request), $exception, $this->elapsed($start)));
+            $this->events?->dispatch(new RequestFailed($apiRequest, $exception, $this->elapsed($start)));
 
             throw $exception;
         }
 
-        if ($this->events === null) {
-            return $response;
+        $duration = $this->elapsed($start);
+        $body = $this->cleanBody($apiRequest, (string) $response->getBody());
+
+        $this->events?->dispatch(new RequestSent($apiRequest, $response->getStatusCode(), $this->withoutSentPasswords($request, $body), $duration));
+
+        return $response->withBody(Utils::streamFor($body));
+    }
+
+    /**
+     * add_user and similar functions repeat the new password in their answer. The caller gets
+     * the answer as it is; listeners do not need the password.
+     */
+    private function withoutSentPasswords(RequestInterface $request, string $body): string
+    {
+        foreach (ApiRequest::fromPsr($this->connection, $request)->params as $key => $value) {
+            if (is_string($value) && $value !== '' && ApiRequest::isPassword((string) $key)) {
+                $body = str_replace("|{$value}|", '|********|', $body);
+            }
         }
 
-        $duration = $this->elapsed($start);
-        $body = (string) $response->getBody();
+        return $body;
+    }
 
-        $this->events->dispatch(new RequestSent($this->describe($request), $response->getStatusCode(), $body, $duration));
+    private function cleanBody(ApiRequest $request, string $body): string
+    {
+        // VICIdial answers "<PRE>Webserver Data: ...</PRE>", which the wrapper rejects as an HTML page
+        if ($request->function === 'webserver' && preg_match('/^\s*<pre>(.*)<\/pre>\s*$/is', $body, $matches) === 1) {
+            return $matches[1];
+        }
 
-        // The body was consumed above; hand the wrapper a fresh one
-        return $response->withBody(Utils::streamFor($body));
+        // A rejected login is answered with "ERROR: ...: |user|password|..." and, in the Agent API,
+        // with the SQL that looked the user up
+        $masked = (string) preg_replace('/^([^|\n]*: \|[^|\n]*\|)[^|\n]*/', '$1********', $body, 1, $count);
+
+        return $count === 0 ? $body : (string) preg_replace("/(\bpass(?:_hash)?=')[^']*/", '$1********', $masked);
     }
 
     /**
@@ -70,11 +96,6 @@ final class ViciHttpClient implements ClientInterface
             $exception instanceof RequestException => new RequestException($message, $exception->getRequest(), $exception->getResponse()),
             default => $exception,
         };
-    }
-
-    private function describe(RequestInterface $request): ApiRequest
-    {
-        return ApiRequest::fromPsr($this->connection, $request)->redacted();
     }
 
     private function elapsed(int|float $start): float

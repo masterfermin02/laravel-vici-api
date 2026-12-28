@@ -60,11 +60,17 @@ final class ApiRequest
         $params = $this->params;
 
         foreach (array_keys($params) as $key) {
-            if (str_contains(strtolower((string) $key), 'pass')) {
+            if (self::isPassword((string) $key)) {
                 $params[$key] = '********';
             }
         }
 
         return new self($this->connection, $this->api, $this->function, $params);
+    }
+
+    /** @internal */
+    public static function isPassword(string $key): bool
+    {
+        return str_contains(strtolower($key), 'pass');
     }
 }

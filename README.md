@@ -82,6 +82,8 @@ $user = VicidialResponse::from(Vici::admin()->addUser([...]));
 
 See the full method lists for [agent](https://github.com/masterfermin02/vicidial-api-wrapper/blob/main/docs/agent.md) and [admin](https://github.com/masterfermin02/vicidial-api-wrapper/blob/main/docs/admin.md).
 
+VICIdial removes accented letters (`José` is stored as `Jos`) unless "Use Non-Latin" (`use_non_latin`) is enabled in its System Settings. It also removes some symbols, such as `&`, from lead fields.
+
 ## Several servers
 
 Add entries under `connections` in `config/vici.php` and choose one by name:
@@ -99,7 +101,7 @@ Vici::connection('sales')->agent()->hangupResponse('1000');
 | `Events\RequestSent` | VICIdial answered, even with an `ERROR:` text | `request`, `status`, `body`, `durationMs` |
 | `Events\RequestFailed` | No answer: timeout, DNS, TLS | `request`, `exception`, `durationMs` |
 
-`request` has `connection`, `api`, `function` and `params`. API credentials are left out and password parameters are masked, but `params` and `body` can hold customer data. A retried call dispatches one event per attempt. Set `VICIDIAL_EVENTS=false` to turn events off.
+`request` has `connection`, `api`, `function` and `params`. API credentials are left out and passwords are masked, but `params` and `body` can hold customer data. A retried call dispatches one event per attempt. Set `VICIDIAL_EVENTS=false` to turn events off.
 
 ## Testing your application
 

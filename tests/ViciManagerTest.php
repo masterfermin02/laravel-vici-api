@@ -86,11 +86,11 @@ final class ViciManagerTest extends TestCase
     public function test_event_describes_the_call_without_passwords(): void
     {
         Event::fake([RequestSent::class]);
-        $this->mockHttp(new Response(200, [], 'SUCCESS: add_user USER HAS BEEN ADDED - 6666|1000'));
+        $this->mockHttp(new Response(200, [], 'SUCCESS: add_user USER HAS BEEN ADDED - api|1000|hunter2|1|Ana|ADMIN'));
 
         $body = Vici::admin()->addUser(['agent_user' => '1000', 'agent_pass' => 'hunter2']);
 
-        $this->assertStringStartsWith('SUCCESS:', $body, 'the body is still readable after the event');
+        $this->assertStringContainsString('|1000|hunter2|', $body, 'the caller gets the answer unchanged');
         Event::assertDispatched(RequestSent::class, function (RequestSent $event): bool {
             $this->assertSame('default', $event->request->connection);
             $this->assertSame(ApiRequest::ADMIN, $event->request->api);
@@ -123,6 +123,35 @@ final class ViciManagerTest extends TestCase
         Event::assertDispatched(RequestFailed::class);
     }
 
+    public function test_passwords_echoed_by_a_rejected_login_are_masked(): void
+    {
+        Event::fake([RequestSent::class]);
+        // Answers of VICIdial 2.14 build 261220-0102 (agent) and 261214-2015 (non-agent)
+        $this->mockHttp(
+            new Response(200, [], "ERROR: Invalid Username/Password: |api|s3cret|0|1|BAD|0|api|SELECT count(*) from vicidial_users where user='api' and pass='s3cret' and user_level > 0;|\n"),
+            new Response(200, [], "ERROR: Login incorrect, please try again: |api|s3cret|BAD|\n"),
+        );
+
+        $agent = Vici::agent()->webserverResponse();
+        $admin = Vici::admin()->campaignsListResponse([]);
+
+        $this->assertTrue($agent->failed());
+        $this->assertStringContainsString('|api|********|0|1|BAD|', $agent->raw());
+        $this->assertStringContainsString('|api|********|BAD|', $admin->raw());
+        $this->assertStringNotContainsString('s3cret', $agent->raw().$admin->raw());
+        Event::assertDispatched(RequestSent::class, fn (RequestSent $event): bool => ! str_contains($event->body, 's3cret'));
+    }
+
+    public function test_webserver_answer_is_not_mistaken_for_an_html_page(): void
+    {
+        $this->mockHttp(new Response(200, [], "<PRE>Webserver Data:\nset.timezone: America/New_York\nphp version: 8.2.0\n</PRE>\n"));
+
+        $response = Vici::agent()->webserverResponse();
+
+        $this->assertTrue($response->ok());
+        $this->assertSame('8.2.0', $response->get('php version'));
+    }
+
     public function test_events_can_be_disabled(): void
     {
         config(['vici.events' => false]);
@@ -138,7 +167,7 @@ final class ViciManagerTest extends TestCase
         $version = fn (): Response => new Response(200, [], 'VERSION: 2.14-890a|BUILD: 210303-1234|DATE: 2026-01-01|EPOCH: 1');
         $this->mockHttp(
             $version(),
-            new Response(200, [], "Webserver Data:\nset.timezone: America/New_York\nabbr.timezone: EST"),
+            new Response(200, [], "<PRE>Webserver Data:\nset.timezone: America/New_York\nabbr.timezone: EST\n</PRE>\n"),
             $version(),
             new Response(200, [], 'ERROR: campaigns_list USER DOES NOT HAVE PERMISSION TO GET CAMPAIGN INFO - 6666|0'),
         );
